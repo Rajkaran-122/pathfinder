@@ -1,0 +1,14 @@
+# Dataset
+dataset/
+
+# CatBoost Info
+catboost_info/
+
+# Python Cache
+__pycache__/
+*.pyc
+
+# IDEs
+.vscode/
+.idea/
+.gemini/
