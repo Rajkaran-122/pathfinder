@@ -1,0 +1,56 @@
+Approach for Traffic Demand Prediction (Flipkart Grid 2.0)
+==========================================================
+
+1. Problem Understanding
+------------------------
+The task is to predict traffic demand for urban locations across different times of the day based on historical data. Our analysis uncovered several critical insights:
+- The dataset represents a time-continuation forecasting problem. Train data covers Day 48 fully and Day 49 partially. The test set asks to predict the rest of Day 49.
+- Geohash target statistics (historical demand per location) are the strongest predictors.
+- The target 'demand' is heavily right-skewed (skewness 3.73), necessitating a log1p target transformation to help gradient boosting trees model it effectively.
+- Road Type is the most significant categorical feature (Highways see >10x the demand of Residential areas).
+
+2. Feature Engineering
+----------------------
+We engineered over 40 advanced features to maximize the R² score:
+* Temporal Features: Extracted hour, minute, and 15-minute time slots. Applied cyclical sine/cosine encoding to allow tree models to understand that 23:45 is temporally adjacent to 0:00.
+* Spatial Features: Decoded the alphanumeric geohashes into pure Latitude and Longitude coordinates. Performed KMeans spatial clustering (15 clusters) to group geographically similar locations.
+* Historical Lag Features (CRITICAL): Mapped each geohash's demand from the exact same time slot on the previous day (Day 48). This was the most powerful predictor of Day 49 demand.
+* Target Statistics: Extracted historical mean, median, standard deviation, and IQR of demand per geohash from the training set to serve as location-specific baselines.
+* Interaction Features: Created interaction terms like `NumberofLanes` × `is_highway`, and `Temperature` × `Weather_severity`.
+* Fallback Strategy: 10 geohashes in the test set were completely unseen in the training set. We applied global means and cluster-based spatial fallbacks for these cold-start locations.
+
+3. Models and Ensemble Architecture
+-----------------------------------
+To achieve maximum accuracy and robustness, we utilized a Multi-Model Level-2 Stacking architecture. 
+
+Level 1 (Base Models):
+1. LightGBM (LGBMRegressor) - Fast, leaf-wise tree growth.
+2. XGBoost (XGBRegressor) - Depth-wise growth with strong L1/L2 regularization.
+3. CatBoost (CatBoostRegressor) - Ordered boosting handling categorical features natively.
+4. ExtraTrees (ExtraTreesRegressor) - High randomization to increase ensemble diversity.
+
+Hyperparameter Optimization:
+We utilized the Optuna framework with TPE (Tree-structured Parzen Estimator) sampling to run 200 trials for LightGBM, XGBoost, and CatBoost independently. 
+
+Cross-Validation:
+All models were trained using 5-Fold Cross Validation.
+
+Level 2 (Meta-Learner):
+We used a Ridge Regression meta-learner stacked on top of the Out-Of-Fold (OOF) predictions from the 4 base models. A linear meta-learner prevents overfitting while finding the optimal combination of the gradient boosters.
+
+4. Tools & Libraries Used
+-------------------------
+* Python 3.12
+* Pandas, NumPy (Data manipulation)
+* Scikit-Learn (KFold, ExtraTrees, StackingRegressor, KMeans, Ridge)
+* LightGBM, XGBoost, CatBoost (Gradient boosting frameworks)
+* Optuna (Hyperparameter tuning)
+* geohash2 (Geohash to Lat/Lon decoding)
+* SHAP (Explainability and feature importance)
+* Matplotlib, Seaborn (EDA and visualization)
+
+5. Files Included in this Archive
+---------------------------------
+* traffic_demand_prediction.ipynb (The complete Jupyter Notebook source code)
+* traffic_demand_prediction.py (The raw Python script equivalent)
+* approach.txt (This explanation document)
